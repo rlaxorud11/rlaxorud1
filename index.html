@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="원하는 단을 선택하고 구구단 퀴즈 다섯 문제에 도전해 보세요.">
+  <title>구구단을 외자!</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div class="hero-mark" aria-hidden="true">✳</div>
+      <p class="eyebrow">곱셈 실력 쑥쑥!</p>
+      <h1>구구단을 외자!</h1>
+      <p class="hero-copy">신나는 구구단 퀴즈에 도전해 볼까요?</p>
+    </header>
+
+    <section class="game-card" aria-live="polite">
+      <div class="progress" aria-label="게임 진행 단계">
+        <div class="progress-step active" id="step1"><span>1</span><small>단 선택</small></div>
+        <div class="progress-line"></div>
+        <div class="progress-step" id="step2"><span>2</span><small>문제 풀기</small></div>
+        <div class="progress-line"></div>
+        <div class="progress-step" id="step3"><span>3</span><small>결과 확인</small></div>
+      </div>
+
+      <section id="selectScreen" class="screen">
+        <p class="section-kicker">STEP 01</p>
+        <h2>어떤 단을 연습할까요?</h2>
+        <p class="muted">도전하고 싶은 구구단을 하나 골라 주세요.</p>
+        <div class="dan-grid" id="danGrid" role="group" aria-label="연습할 구구단 선택"></div>
+        <button class="primary-button" id="startButton" disabled>게임 시작하기 <span>→</span></button>
+      </section>
+
+      <section id="quizScreen" class="screen hidden">
+        <div class="quiz-meta">
+          <span class="dan-pill" id="selectedDanLabel">2단 도전</span>
+          <span class="question-count" id="questionCount">문제 1 / 5</span>
+        </div>
+        <div class="question-track"><div id="questionProgress"></div></div>
+        <p class="question-caption">정답을 생각하고 입력해 보세요!</p>
+        <div class="question" id="questionText">2 × 3 = ?</div>
+        <form id="answerForm" autocomplete="off">
+          <label class="sr-only" for="answerInput">정답 입력</label>
+          <input id="answerInput" class="answer-input" type="number" inputmode="numeric" min="1" max="81" placeholder="정답 입력" required>
+          <button class="primary-button" type="submit" id="submitButton">정답 확인 <span>→</span></button>
+        </form>
+        <p class="feedback" id="feedback" role="status"></p>
+      </section>
+
+      <section id="resultScreen" class="screen hidden">
+        <p class="section-kicker">STEP 03</p>
+        <div class="result-icon" id="resultIcon" aria-hidden="true">🏆</div>
+        <h2 id="resultTitle">참 잘했어요!</h2>
+        <p class="muted" id="resultMessage">끝까지 도전했어요.</p>
+        <div class="score-grid">
+          <div class="score-box correct"><span class="score-number" id="correctCount">0</span><span class="score-label">정답</span></div>
+          <div class="score-box wrong"><span class="score-number" id="wrongCount">0</span><span class="score-label">오답</span></div>
+        </div>
+        <div class="result-detail">
+          <span>정답률</span>
+          <strong id="accuracy">0%</strong>
+        </div>
+        <div class="result-actions">
+          <button class="primary-button" id="retryButton">다시 도전하기 ↻</button>
+          <button class="secondary-button" id="homeButton">다른 단 선택</button>
+        </div>
+      </section>
+    </section>
+    <footer>차근차근 풀다 보면 구구단이 내 것이 돼요! <span>✦</span></footer>
+  </main>
+  <script>
+    (() => {
+      const danGrid = document.getElementById('danGrid');
+      const startButton = document.getElementById('startButton');
+      const selectScreen = document.getElementById('selectScreen');
+      const quizScreen = document.getElementById('quizScreen');
+      const resultScreen = document.getElementById('resultScreen');
+      const answerForm = document.getElementById('answerForm');
+      const answerInput = document.getElementById('answerInput');
+      const feedback = document.getElementById('feedback');
+
+      let selectedDan = null;
+      let questions = [];
+      let questionIndex = 0;
+      let correct = 0;
+      let wrong = 0;
+
+      for (let dan = 2; dan <= 9; dan++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dan-button';
+        button.textContent = `${dan}단`;
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => {
+          selectedDan = dan;
+          document.querySelectorAll('.dan-button').forEach(item => {
+            item.classList.remove('selected');
+            item.setAttribute('aria-pressed', 'false');
+          });
+          button.classList.add('selected');
+          button.setAttribute('aria-pressed', 'true');
+          startButton.disabled = false;
+        });
+        danGrid.appendChild(button);
+      }
+
+      function showScreen(screen) {
+        [selectScreen, quizScreen, resultScreen].forEach(item => item.classList.add('hidden'));
+        screen.classList.remove('hidden');
+      }
+
+      function updateSteps(active) {
+        [1, 2, 3].forEach(number => {
+          const step = document.getElementById(`step${number}`);
+          step.classList.toggle('active', number <= active);
+          step.classList.toggle('current', number === active);
+        });
+      }
+
+      function startGame() {
+        questions = Array.from({ length: 5 }, () => ({
+          multiplier: Math.floor(Math.random() * 9) + 1
+        }));
+        questionIndex = 0;
+        correct = 0;
+        wrong = 0;
+        document.getElementById('selectedDanLabel').textContent = `${selectedDan}단 도전`;
+        updateSteps(2);
+        showScreen(quizScreen);
+        showQuestion();
+      }
+
+      function showQuestion() {
+        const multiplier = questions[questionIndex].multiplier;
+        document.getElementById('questionCount').textContent = `문제 ${questionIndex + 1} / 5`;
+        document.getElementById('questionProgress').style.width = `${(questionIndex / 5) * 100}%`;
+        document.getElementById('questionText').textContent = `${selectedDan} × ${multiplier} = ?`;
+        answerInput.value = '';
+        answerInput.disabled = false;
+        document.getElementById('submitButton').disabled = false;
+        feedback.textContent = '';
+        feedback.className = 'feedback';
+        answerInput.focus();
+      }
+
+      answerForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const value = Number(answerInput.value);
+        if (answerInput.value.trim() === '' || !Number.isInteger(value) || value < 1 || value > 81) {
+          feedback.textContent = '1부터 81까지의 숫자를 입력해 주세요.';
+          feedback.className = 'feedback error';
+          answerInput.focus();
+          return;
+        }
+
+        const expected = selectedDan * questions[questionIndex].multiplier;
+        if (value === expected) {
+          correct++;
+          feedback.textContent = '정답이에요! 아주 잘했어요 ✨';
+          feedback.className = 'feedback success';
+        } else {
+          wrong++;
+          feedback.textContent = `아쉬워요! 정답은 ${expected}이에요.`;
+          feedback.className = 'feedback error';
+        }
+
+        answerInput.disabled = true;
+        document.getElementById('submitButton').disabled = true;
+        window.setTimeout(() => {
+          questionIndex++;
+          if (questionIndex < 5) showQuestion();
+          else showResult();
+        }, 850);
+      });
+
+      function showResult() {
+        updateSteps(3);
+        showScreen(resultScreen);
+        document.getElementById('correctCount').textContent = correct;
+        document.getElementById('wrongCount').textContent = wrong;
+        document.getElementById('accuracy').textContent = `${Math.round((correct / 5) * 100)}%`;
+        const title = document.getElementById('resultTitle');
+        const message = document.getElementById('resultMessage');
+        const icon = document.getElementById('resultIcon');
+        if (correct === 5) {
+          title.textContent = '완벽해요! 만점이에요!';
+          message.textContent = '구구단 박사님이 다 되었네요!';
+          icon.textContent = '🏆';
+        } else if (correct >= 3) {
+          title.textContent = '참 잘했어요!';
+          message.textContent = '조금만 더 연습하면 만점도 문제없어요.';
+          icon.textContent = '🌟';
+        } else {
+          title.textContent = '좋은 도전이었어요!';
+          message.textContent = '틀린 문제를 다시 생각하며 한 번 더 도전해 봐요.';
+          icon.textContent = '💪';
+        }
+      }
+
+      startButton.addEventListener('click', startGame);
+      document.getElementById('retryButton').addEventListener('click', startGame);
+      document.getElementById('homeButton').addEventListener('click', () => {
+        selectedDan = null;
+        startButton.disabled = true;
+        document.querySelectorAll('.dan-button').forEach(button => {
+          button.classList.remove('selected');
+          button.setAttribute('aria-pressed', 'false');
+        });
+        updateSteps(1);
+        showScreen(selectScreen);
+      });
+    })();
+  </script>
+</body>
+</html>
